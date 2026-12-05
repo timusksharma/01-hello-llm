@@ -2,6 +2,7 @@ import os
 import sys
 from dotenv import load_dotenv
 from google import genai
+from google.genai import types
 
 
 def main() -> None:
@@ -21,7 +22,10 @@ def main() -> None:
     # 3. Initialize the official Google GenAI client
     client = genai.Client(api_key=api_key)
 
-    # 4. Start an interactive loop for independent, single-turn questions
+    # 4. Initialize in-memory conversation history using Gemini SDK Content objects
+    conversation_history: list[types.Content] = []
+
+    # 5. Start an interactive loop with conversation memory
     print("Gemini Chatbot ready! Type 'exit' or 'quit' to stop.")
 
     while True:
@@ -40,13 +44,37 @@ def main() -> None:
             print("Goodbye!")
             break
 
-        # Send each question independently (no conversation memory)
+        # Build the current user message in official Gemini SDK format
+        current_user_message = types.Content(
+            role="user",
+            parts=[types.Part.from_text(text=user_input)],
+        )
+
+        # Send history + current message, but only save to history if the reply succeeds
         try:
             response = client.models.generate_content(
                 model="gemini-3.5-flash",
-                contents=user_input,
+                contents=conversation_history + [current_user_message],
             )
-            print(f"\nGemini: {response.text}")
+            reply_text = (response.text or "").strip()
+
+            # Handle empty or model-blocked responses without polluting history
+            if not reply_text:
+                print(
+                    "\nGemini: (No response returned — the reply was empty or blocked. This turn was not saved.)"
+                )
+                continue
+
+            print(f"\nGemini: {reply_text}")
+
+            # Save both user message and model reply only after a valid response
+            conversation_history.append(current_user_message)
+            conversation_history.append(
+                types.Content(
+                    role="model",
+                    parts=[types.Part.from_text(text=reply_text)],
+                )
+            )
         except Exception as exc:
             print(f"API request failed: {exc}", file=sys.stderr)
 
