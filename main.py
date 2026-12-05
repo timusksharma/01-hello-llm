@@ -75,6 +75,34 @@ def main() -> None:
                     parts=[types.Part.from_text(text=reply_text)],
                 )
             )
+
+            # Display token usage metadata safely if available
+            usage = getattr(response, "usage_metadata", None)
+            if usage is not None:
+                prompt_tokens = (
+                    usage.prompt_token_count
+                    if usage.prompt_token_count is not None
+                    else "N/A"
+                )
+                output_tokens = (
+                    usage.candidates_token_count
+                    if usage.candidates_token_count is not None
+                    else "N/A"
+                )
+                total_tokens = (
+                    usage.total_token_count
+                    if usage.total_token_count is not None
+                    else "N/A"
+                )
+                print(
+                    f"[Usage] Input (prompt_token_count): {prompt_tokens} | "
+                    f"Output (candidates_token_count): {output_tokens} | "
+                    f"Total (total_token_count): {total_tokens}"
+                )
+            else:
+                print("[Usage] Token usage metadata unavailable for this response.")
+
+            print(f"[Context] Messages in conversation_history: {len(conversation_history)}")
         except Exception as exc:
             print(f"API request failed: {exc}", file=sys.stderr)
 
